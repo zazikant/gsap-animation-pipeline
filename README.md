@@ -5,7 +5,7 @@
 > Pipeline: Intent → Generate → Preview → Deploy, wired through a real `@langchain/langgraph` `StateGraph` with conditional retry edges and per-widget Elementor selector profiles.
 
 ![Pipeline Active](https://img.shields.io/badge/pipeline-active-emerald)
-![Model: GLM 5.3 + Nvidia 20B](https://img.shields.io/badge/model-GLM_5.3_+_Nvidia_20B-blue)
+![Model: GLM 5.3 + Nemotron 550B](https://img.shields.io/badge/model-GLM_5.3_+_Nemotron_550B-blue)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
 ![LangGraph](https://img.shields.io/badge/LangGraph-1.4-purple)
 
@@ -42,7 +42,7 @@ The validate/retry nodes in the LangGraph StateGraph are now REGISTERED and REAC
 ## What it does
 
 1. **Intent** — User describes the animation (e.g. "Animated testimonial carousel with fade-in quotes and slide-in author names")
-2. **Generate** — LLM (Nvidia gpt-oss-20B *or* OpenCode Zen GLM 5.3) writes GSAP code targeting the right Elementor widget profile (testimonial, hero, cards, pricing, gallery, counter)
+2. **Generate** — LLM (NVIDIA Nemotron Ultra 550B *or* OpenCode Zen GLM 5.3) writes GSAP code targeting the right Elementor widget profile (testimonial, hero, cards, pricing, gallery, counter)
 3. **Parse + Validate** — `parseGsapNode` strips fences + normalizes IIFEs; `validateNode` runs structural checks (selectors present, primitives used, onerror handler, no multi-CDN load, matchMedia reverted)
 4. **Retry** — If validation fails, `retryGuardNode` builds a corrective prompt with the previous code + the failure issues, applies the NVIDIA adaptive cooldown, and routes back to `generateNode`
 5. **Output** — Final code + container structure + CSS selectors + scalability strategy, packaged into a `GenerateResponse`
@@ -54,7 +54,7 @@ The validate/retry nodes in the LangGraph StateGraph are now REGISTERED and REAC
 - **GSAP 3.13** — target animation library
 - **shadcn/ui / Radix UI** primitives
 - **Two providers:**
-  - **NVIDIA NIM** `openai/gpt-oss-20b` — moderate TTFB (10-20s), high quality; full adaptive cooldown. The 120b variant was sunset and is no longer available.
+  - **NVIDIA NIM** `nvidia/nemotron-3-ultra-550b-a55b` — Nemotron-3 Ultra (550B params, 55B active via MoE), ported from `tradingview-notes-app-nvidia`; reasoning model, `reasoning_effort: "low"` always sent, max_tokens 8192; full adaptive cooldown
   - **OpenCode Zen** `glm-5.3` — fast (1.5s TTFB), thinking-only model; uses `reasoning_effort: "low"`; no cooldown
 
 ## Adaptive Cooldown (NVIDIA rate-limit handling)

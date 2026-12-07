@@ -8,7 +8,7 @@
  *
  *   entryNode
  *     ↓
- *   generateNode          ← single LLM call (Nvidia 20B / OpenCode GLM 5.3), temp 0.3
+ *   generateNode          ← single LLM call (Nemotron 550B / OpenCode GLM 5.3), temp 0.3
  *     ↓
  *   parseGsapNode         ← strip fences, normalize IIFE; extract tree JSON
  *     ↓                    (parseLLMJson + truncation recovery from the Bible)

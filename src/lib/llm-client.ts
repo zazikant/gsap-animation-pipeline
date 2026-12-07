@@ -50,7 +50,7 @@ export async function unifiedChatCompletion(
 ): Promise<UnifiedCallResult> {
   const config = getModelConfig(opts.modelId);
 
-  if (opts.modelId === 'nvidia-gpt-oss-20b') {
+  if (opts.modelId === 'nvidia-nemotron-ultra') {
     const nvidiaOpts: NvidiaCallOptions = {
       model: config.model,
       messages: opts.messages as NvidiaChatMessage[],

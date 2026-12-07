@@ -260,7 +260,7 @@ export function PipelineApp() {
           <div>
             <h1 className="text-xl font-bold tracking-tight text-zinc-900">GSAP Animation Pipeline</h1>
             <p className="mt-0.5 text-xs text-zinc-500">
-              Intent-in, Code-out • {config.id === 'nvidia-gpt-oss-20b' ? 'Nvidia 20B' : 'GLM 5.3'} (zero-shot)
+              Intent-in, Code-out • {config.id === 'nvidia-nemotron-ultra' ? 'Nemotron 550B' : 'GLM 5.3'} (zero-shot)
             </p>
           </div>
         </div>
@@ -270,7 +270,7 @@ export function PipelineApp() {
             Pipeline Active
           </Badge>
           <Badge variant="outline" className="text-zinc-600">
-            Model: GPT-OSS-20B
+            Model: Nemotron Ultra 550B
           </Badge>
           <Badge variant="outline" className="text-zinc-600">
             Next.js 16

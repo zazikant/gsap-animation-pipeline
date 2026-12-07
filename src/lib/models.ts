@@ -2,12 +2,12 @@
  * Provider configs — mirrors `google-ads-subagent-vercel/lib/models.ts`.
  *
  * Both providers expose an OpenAI-compatible /v1/chat/completions endpoint.
- * The default model is NVIDIA NIM gpt-oss-20b (the 120b variant was sunset,
- * so the pipeline was migrated to the smaller, faster 20b model). OpenCode
- * Zen with GLM 5.3 is the alternative fast/cheap provider.
+ * The default model is NVIDIA NIM nemotron-3-ultra-550b-a55b (ported from
+ * tradingview-notes-app-nvidia, where the same model powers the chat/RAG
+ * brain). OpenCode Zen with GLM 5.3 is the alternative fast/cheap provider.
  */
 
-export type ModelId = 'nvidia-gpt-oss-20b' | 'opencode-glm-5.3';
+export type ModelId = 'nvidia-nemotron-ultra' | 'opencode-glm-5.3';
 
 export interface ModelConfig {
   readonly id: ModelId;
@@ -33,39 +33,34 @@ export interface ModelConfig {
 }
 
 export const MODELS: Record<ModelId, ModelConfig> = {
-  'nvidia-gpt-oss-20b': {
-    id: 'nvidia-gpt-oss-20b',
-    name: 'NVIDIA GPT-OSS-20B',
+  'nvidia-nemotron-ultra': {
+    id: 'nvidia-nemotron-ultra',
+    name: 'NVIDIA Nemotron Ultra 550B',
     description:
-      'OpenAI GPT-OSS-20B served via NVIDIA NIM. Reasoning model. Runs on Vercel Edge runtime (ax-translator pattern) — Node serverless silently hangs on gpt-oss-20b, but Edge uses a different egress that works. Reasoning effort is intentionally left unset (the default); max_tokens=4096 leaves room for code + JSON tree without letting the model burn tokens on excessive reasoning.',
+      'NVIDIA Nemotron-3 Ultra (nvidia/nemotron-3-ultra-550b-a55b — 550B params, 55B active via MoE) served via NVIDIA NIM. Same backend proven in tradingview-notes-app-nvidia: reasoning model that emits both delta.content and delta.reasoning_content; reasoning_effort "low" keeps TTFB ~4s, and max_tokens=8192 stops it from burning its whole budget on reasoning_content (a documented Nemotron-3 failure mode with small budgets). Runs on Vercel Edge runtime — Node serverless silently hangs on NVIDIA NIM calls, Edge uses a different egress that works.',
     baseUrl: 'https://integrate.api.nvidia.com/v1/chat/completions',
-    model: 'openai/gpt-oss-20b',
+    model: 'nvidia/nemotron-3-ultra-550b-a55b',
     apiKeyPrefix: 'nvapi-',
-    docsUrl: 'https://build.nvidia.com/openai/gpt-oss-20b',
+    docsUrl: 'https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b',
     // 50s per-call timeout, 2 attempts (1 retry — nvidia-client
     // DEFAULT_MAX_RETRIES). Combined with Edge runtime (route.ts, now
-    // maxDuration=120 to fit the retry), this is what ax-translator uses
-    // to make gpt-oss-20b reliable on Vercel.
-    // The KEY fix is Edge runtime — Vercel Node serverless silently hangs
-    // on gpt-oss-20b (confirmed by ax-translator's debug endpoint). Edge
-    // uses a different egress that completes the same call in 8-30s.
-    // We give the model 50s of room; on Vercel Hobby Edge runtime the
-    // function is capped at 30s, so Vercel kills long calls at 30s and
-    // our 50s timeout is the upper bound on Pro/local-dev.
+    // maxDuration=120 to fit the retry), this fits the Vercel function
+    // budget. tradingview-notes-app-nvidia uses 55s on Node serverless;
+    // we keep 50s so 2 × 50s + backoff stays under maxDuration=120.
     timeoutMs: 50_000,
-    // 4096 is plenty for our structured output (~2k tokens of GSAP code +
-    // ~500 tokens of tree JSON + a small reasoning buffer). ax-translator
-    // uses 2048 minimum; we go a bit higher because our prompt asks for
-    // structured code + JSON tree, not just a translation. 8192 (the old
-    // value) gave the reasoning model permission to burn 4-6k tokens on
-    // internal reasoning before any content appeared — that's what was
-    // pushing TTFB past 50s on Node serverless.
-    defaultMaxTokens: 4096,
-    // NOTE: reasoning_effort is intentionally NOT sent. ax-translator
-    // doesn't send it, and our local tests showed gpt-oss-20b produces
-    // good output without it. Sending 'low' was making the model spend
-    // more tokens on reasoning_content, not less.
-    reasoningEffort: 'low', // kept in config for type-compat; nvidia-client ignores it now
+    // 8192 mirrors the proven Nemotron config in tradingview-notes-app-nvidia
+    // (NVIDIA_DEFAULT_MAX_TOKENS there). Nemotron-3 is a reasoning model:
+    // with too-small max_tokens it can spend the ENTIRE budget on
+    // reasoning_content and return empty content — its nvidia.ts carries a
+    // reasoning-as-content fallback for exactly that case. 8192 leaves room
+    // for reasoning + ~2.5k tokens of GSAP code + JSON tree; the
+    // auto-continue chain (3 more rounds) adds capacity if needed. Temp is
+    // controlled per-stage (generate=0.3, validate=0.1, refine=0.2 — same
+    // low range as the Nemotron tuning in tradingview-notes-app-nvidia).
+    defaultMaxTokens: 8192,
+    // reasoning_effort:'low' is ALWAYS sent for Nemotron-3 (same as the
+    // tradingview client) — it keeps internal reasoning short and TTFB fast.
+    reasoningEffort: 'low',
     cooldownMultiplier: 1,
     retryBackoffMultiplier: 1,
   },
@@ -73,7 +68,7 @@ export const MODELS: Record<ModelId, ModelConfig> = {
     id: 'opencode-glm-5.3',
     name: 'OpenCode Zen — GLM 5.3',
     description:
-      'GLM 5.3 via opencode.ai/zen/go. Thinking-only model, so we use reasoning_effort "low". Fast and reliable (typical 5-15s). The OpenCode Go gateway REQUIRES a stable `x-opencode-session` header per conversation (we mint one UUID per run and reuse it across retries for prompt-cache affinity) plus a custom `User-Agent`. The same ax-translator-inspired prompt simplification that made NVIDIA gpt-oss-20b reliable also applies here — the trimmed ANIMATION_SYSTEM_PROMPT (~1.4KB) is shared by both routes via the unified LLM dispatcher.',
+      'GLM 5.3 via opencode.ai/zen/go. Thinking-only model, so we use reasoning_effort "low". Fast and reliable (typical 5-15s). The OpenCode Go gateway REQUIRES a stable `x-opencode-session` header per conversation (we mint one UUID per run and reuse it across retries for prompt-cache affinity) plus a custom `User-Agent`. The same ax-translator-inspired prompt simplification that made the NVIDIA NIM models reliable also applies here — the trimmed ANIMATION_SYSTEM_PROMPT (~1.4KB) is shared by both routes via the unified LLM dispatcher.',
     baseUrl: 'https://opencode.ai/zen/go/v1/chat/completions',
     model: 'glm-5.3',
     apiKeyPrefix: 'sk-',
@@ -87,7 +82,7 @@ export const MODELS: Record<ModelId, ModelConfig> = {
   },
 };
 
-export const DEFAULT_MODEL: ModelId = 'nvidia-gpt-oss-20b';
+export const DEFAULT_MODEL: ModelId = 'nvidia-nemotron-ultra';
 
 export function getModelConfig(id: ModelId): ModelConfig {
   const cfg = MODELS[id];

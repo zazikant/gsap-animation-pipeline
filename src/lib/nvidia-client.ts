@@ -1,20 +1,22 @@
 /**
  * NVIDIA Chat Completions client — streaming edition with controlled calls.
  *
- * Pattern lifted from `ax-translator/src/lib/nvidia-client.ts`. Each call:
- *   - Streams the response (chunk-by-chunk) from gpt-oss-20b
+ * Pattern lifted from `ax-translator/src/lib/nvidia-client.ts`, Nemotron
+ * request shape from `tradingview-notes-app-nvidia/src/lib/brain/nvidia.ts`
+ * (the app this model was ported from). Each call:
+ *   - Streams the response (chunk-by-chunk) from Nemotron-3 Ultra 550B
  *   - Has a hard per-call timeout (DEFAULT_CALL_TIMEOUT_MS)
  *   - Retries once with backoff on transient failures
  *   - Emits structured log lines via onLog so the UI can show progress
  *
  * Base URL: https://integrate.api.nvidia.com/v1
- * Default model: openai/gpt-oss-20b
+ * Default model: nvidia/nemotron-3-ultra-550b-a55b
  */
 
 import { sleep } from './rate-limit';
 
 const NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
-export const DEFAULT_MODEL = 'openai/gpt-oss-20b';
+export const DEFAULT_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b';
 
 export const DEFAULT_CALL_TIMEOUT_MS = 180_000;
 // 2 attempts (1 retry with 500ms backoff) — ax-translator's retry policy
@@ -22,7 +24,7 @@ export const DEFAULT_CALL_TIMEOUT_MS = 180_000;
 // non-retryable 4xx surfaces immediately). The previous single-attempt
 // setting turned every slow TTFB into a hard failure — users saw
 // "NVIDIA call failed after 1 attempts: LLM timed out after 50s" with no
-// second chance even though gpt-oss-20b TTFB is highly variable.
+// second chance even though NVIDIA NIM TTFB is highly variable.
 // There is still no pipeline-level validate/refine retry stage (removed,
 // as in ax-translator) — this is transport-level retry only.
 export const DEFAULT_MAX_RETRIES = 2;
@@ -40,7 +42,7 @@ export interface NvidiaCallOptions {
   apiKey: string;
   timeoutMs?: number;
   maxRetries?: number;
-  /** Reasoning effort for reasoning models (e.g. gpt-oss-20b). 'low'/'medium'/'high'. */
+  /** Reasoning effort for reasoning models (e.g. Nemotron-3 Ultra). 'low'/'medium'/'high'. */
   reasoningEffort?: 'low' | 'medium' | 'high';
   onLog?: (line: string) => void;
   onChunk?: (text: string) => void;
@@ -238,15 +240,13 @@ export async function nvidiaChatCompletion(
             messages: roundMessages,
             max_tokens: opts.maxTokens ?? 2048,
             temperature: opts.temperature ?? 0.7,
-            // CRITICAL: gpt-oss-20b is a reasoning model. Without
-            // reasoning_effort:'low', it spends 40s+ on internal reasoning
-            // for complex prompts (vs 0-2s with 'low'). Measured:
-            //   - no reasoning_effort: 61.8s total, 4268 reasoning chars
-            //   - reasoning_effort:'low': 37.9s total, 164 reasoning chars
-            // The 'low' setting is what ax-translator relies on implicitly
-            // for fast translations — gpt-oss-20b defaults to high reasoning
-            // when the parameter is absent, despite documentation suggesting
-            // otherwise.
+            // CRITICAL: Nemotron-3 Ultra is a reasoning model — same shape as
+            // the tradingview-notes-app-nvidia client, which ALWAYS sends
+            // reasoning_effort:'low' to keep internal reasoning short and
+            // TTFB ~4s. It also emits both delta.content and
+            // delta.reasoning_content; the reasoning-as-content fallback in
+            // streamOnce covers the case where Nemotron spends its whole
+            // budget on reasoning (see models.ts defaultMaxTokens comment).
             ...(opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : { reasoning_effort: 'low' }),
           },
           opts.apiKey,
@@ -274,7 +274,7 @@ export async function nvidiaChatCompletion(
           // The user aborted a request" which gives no clue what to do.
           lastErr = new Error(
             `LLM timed out after ${Math.round(timeoutMs / 1000)}s. The reasoning model ` +
-            `gpt-oss-20b is unpredictable — try a shorter/simpler intent, switch to ` +
+            `Nemotron Ultra is unpredictable — try a shorter/simpler intent, switch to ` +
             `the faster GLM 5.3 model in the dropdown, or run locally with ` +
             `\`npm run dev\` (no 60s Vercel cap).`,
           );

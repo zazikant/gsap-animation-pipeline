@@ -28,9 +28,13 @@ import type { WidgetProfile } from './widget-profiles';
 // The mapping response is small structured JSON (~300-600 tokens). A tight
 // max_tokens keeps the reasoning model from burning the budget on long
 // reasoning_content before the JSON starts — keeps the map stage fast so
-// the generate stage still fits the route budget.
+// the generate stage still fits the route budget. 2048 (up from 1024):
+// Nemotron-3 Ultra (ported from tradingview-notes-app-nvidia) can spend its
+// ENTIRE budget on reasoning_content when max_tokens is too small and return
+// empty content — its documented failure mode. 2048 leaves a reasoning
+// buffer above the ~600-token JSON while still bounding the map stage.
 
-export const MAPPING_MAX_TOKENS = 1024;
+export const MAPPING_MAX_TOKENS = 2048;
 export const MAPPING_TEMPERATURE = 0.1;
 
 // ─── System prompts (ax-translator meta prompt family) ──────────────────────

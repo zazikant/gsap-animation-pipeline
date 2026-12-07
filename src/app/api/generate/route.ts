@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { runGenerationPipelineStream, type PipelineEvent } from '@/lib/generate-pipeline';
 import { MODELS, type ModelId } from '@/lib/models';
 
-// Edge runtime — CRITICAL for gpt-oss-20b on Vercel.
+// Edge runtime — CRITICAL for NVIDIA NIM calls (Nemotron Ultra) on Vercel.
 //
 // This pattern is lifted from ax-translator/src/app/api/translate/route.ts,
 // which documents the discovery:
@@ -10,10 +10,11 @@ import { MODELS, type ModelId } from '@/lib/models';
 //   "Vercel's Node serverless path hangs on openai/gpt-oss-120b
 //    (confirmed via /api/debug). Edge uses a different egress that works."
 //
-// The same hang affects gpt-oss-20b — on Node serverless, NVIDIA API calls
-// silently exceed the 50s per-call timeout, even when the same call
-// completes in ~30s locally or via curl from the same machine. Edge
-// runtime uses a different network egress that doesn't have this issue.
+// The same hang affects every NVIDIA NIM model we've hosted — on Node
+// serverless, NVIDIA API calls silently exceed the 50s per-call timeout,
+// even when the same call completes in ~30s locally or via curl from the
+// same machine. Edge runtime uses a different network egress that doesn't
+// have this issue.
 //
 // Edge runtime maxDuration caps:
 //   - Hobby: 30s
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest) {
 
   // Default to NVIDIA — matches the original gsap-animation-pipeline.
   const resolvedModelId: ModelId =
-    modelId && modelId in MODELS ? modelId : 'nvidia-gpt-oss-20b';
+    modelId && modelId in MODELS ? modelId : 'nvidia-nemotron-ultra';
 
   // Pick the server-side env var based on the resolved provider. NVIDIA
   // uses NVIDIA_API_KEY; OpenCode uses OPENCODE_API_KEY. If neither is
