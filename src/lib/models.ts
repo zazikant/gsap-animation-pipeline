@@ -38,7 +38,7 @@ export const MODELS: Record<ModelId, ModelConfig> = {
     id: 'hy4',
     name: 'Tencent Hy4',
     description:
-      'Tencent Hunyuan Hy4 flagship (model id "hy4") served via the OpenCode Go gateway. Next-generation multimodal productivity model with strong agent and complex-task capabilities, 1M-token context and up to 64K output tokens per call. Emits delta.content (and delta.reasoning_content when reasoning is enabled); reasoning_effort "none" keeps calls fast and cheap — the gateway spec allows only "none" | "high" for hy4, and "none" minimizes TTFB for code generation. Runs on Vercel Edge runtime.',
+      'Tencent Hunyuan Hy4 flagship (model id "hy4") served via the OpenCode Go gateway. Next-generation multimodal productivity model with strong agent and complex-task capabilities, 1M-token context and up to 64K output tokens per call. Emits delta.content (and delta.reasoning_content when reasoning is enabled). REASONING IS ON: reasoning_effort "high" is always sent — the gateway spec allows only "none" | "high" for hy4, and "high" gives the model a full chain-of-thought before writing GSAP code (TTFB is slower and reasoning tokens count against max_tokens, so defaultMaxTokens is raised to 16384 and the auto-continue chain covers the rest). Runs on Vercel Edge runtime.',
     baseUrl: 'https://opencode.ai/zen/go/v1/chat/completions',
     model: 'hy4',
     apiKeyPrefix: 'oc_sk-',
@@ -48,18 +48,24 @@ export const MODELS: Record<ModelId, ModelConfig> = {
     // maxDuration=120 to fit the retry), this fits the Vercel function
     // budget: 2 × 50s + backoff stays under maxDuration=120.
     timeoutMs: 50_000,
-    // 8192 leaves room for ~2.5k tokens of GSAP code + JSON tree. hy4
-    // accepts up to 64K output tokens per call (gateway spec), so this is
-    // a comfort budget rather than a truncation guard; the auto-continue
-    // chain (3 more rounds) adds capacity if ever needed. Temp is
-    // controlled per-stage (generate=0.3, validate=0.1, refine=0.2 — same
-    // low range as before).
-    defaultMaxTokens: 8192,
-    // reasoning_effort:'none' is ALWAYS sent for hy4 — its gateway spec
-    // allows only 'none' | 'high', and 'none' keeps TTFB fast (no
-    // chain-of-thought tokens billed). GLM 5.3 (below) rejects 'none'
-    // with HTTP 400, so it keeps 'low'.
-    reasoningEffort: 'none',
+    // 16384 (raised from 8192 when reasoning was switched ON): with
+    // reasoning_effort "high" the reasoning trail streams through
+    // delta.reasoning_content and counts against max_tokens — with too
+    // small a budget the model can spend it all on reasoning and return
+    // empty content (the documented reasoning-model failure mode this repo
+    // already hit with Nemotron). 16384 leaves room for reasoning + ~2.5k
+    // tokens of GSAP code + JSON tree; hy4 accepts up to 64K output per
+    // call (gateway spec), and the auto-continue chain (3 more rounds)
+    // adds capacity if ever needed. Temp is controlled per-stage
+    // (generate=0.3, validate=0.1, refine=0.2 — same low range as before).
+    defaultMaxTokens: 16384,
+    // REASONING IS ON: reasoning_effort:'high' is ALWAYS sent for hy4 — its
+    // gateway spec allows only 'none' | 'high', and 'high' is the only
+    // reasoning-enabled value. TTFB is slower than 'none' (the model thinks
+    // before the first content token) but generation quality improves for
+    // complex animation intents. GLM 5.3 (below) rejects 'none' with HTTP
+    // 400 and its 'high' tier is uncontrollable, so it keeps 'low'.
+    reasoningEffort: 'high',
     cooldownMultiplier: 1,
     retryBackoffMultiplier: 1,
   },

@@ -9,8 +9,10 @@
  * Models:   hy4 (Tencent Hunyuan Hy4 flagship) / glm-5.3 (GLM 5.3)
  *
  * Reasoning effort is per-model (carried by the provider config):
- *   - hy4 accepts only 'none' | 'high' — we send 'none' to keep calls fast
- *     and cheap (no chain-of-thought tokens billed).
+ *   - hy4 accepts only 'none' | 'high' — REASONING IS ON, so we send
+ *     'high': the model streams its chain-of-thought through
+ *     delta.reasoning_content (accumulated separately from content) before
+ *     writing the answer.
  *   - GLM 5.3 rejects `reasoning_effort: "none"` with HTTP 400 (error
  *     1210), so it keeps `reasoning_effort: "low"`.
  *

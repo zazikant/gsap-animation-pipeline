@@ -54,7 +54,7 @@ The validate/retry nodes in the LangGraph StateGraph are now REGISTERED and REAC
 - **GSAP 3.13** — target animation library
 - **shadcn/ui / Radix UI** primitives
 - **Two providers (both on the OpenCode Zen Go gateway):**
-  - **Tencent Hy4** `hy4` — the flagship default (1M-token context, 64K output per call); `reasoning_effort: "none"` always sent (the gateway spec allows only `"none" | "high"` for hy4, and `"none"` keeps TTFB low); max_tokens 8192; full adaptive cooldown
+  - **Tencent Hy4** `hy4` — the flagship default (1M-token context, 64K output per call); **reasoning ON** — `reasoning_effort: "high"` always sent (the gateway spec allows only `"none" | "high"` for hy4; the reasoning trail streams via `delta.reasoning_content` and counts against max_tokens, so max_tokens is 16384); full adaptive cooldown
   - **OpenCode Zen** `glm-5.3` — fast (1.5s TTFB), thinking-only model; uses `reasoning_effort: "low"` (rejects `"none"` with HTTP 400); no cooldown
 
 ## Adaptive Cooldown (Hy4 rate-limit handling)
