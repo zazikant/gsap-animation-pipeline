@@ -1,7 +1,7 @@
 /**
  * Rate-limit handling with per-model cooldown multipliers.
  *
- * Adaptive cooldown rules (NVIDIA Nemotron Ultra can be slow + flaky on free tier):
+ * Adaptive cooldown rules (the flagship model can be slow under burst traffic):
  *   - Succeeded on first attempt:  10s  (× cooldownMultiplier)
  *   - Succeeded after retries:     30s  (× cooldownMultiplier)
  *   - Failed all attempts:         60s  (× cooldownMultiplier)
@@ -9,7 +9,7 @@
  *   - Capped at MAX_COOLDOWN_S × multiplier
  *
  * Per-model multipliers (see lib/models.ts):
- *   - NVIDIA: 1.0 → standard cooldowns (the gsap pipeline's default)
+ *   - Hy4: 1.0 → standard cooldowns (the gsap pipeline's default)
  *   - OpenCode: 0.0 → skip cooldowns entirely (fast & reliable)
  *
  * Pattern lifted from `ax-translator/src/app/page.tsx:727-786` and

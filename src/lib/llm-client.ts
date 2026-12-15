@@ -1,12 +1,15 @@
 /**
- * Unified LLM client — dispatches to NVIDIA or OpenCode based on modelId.
+ * Unified LLM client — dispatches between the two OpenCode providers
+ * (Tencent Hy4 flagship / GLM 5.3) based on modelId. Both slots run through
+ * the same OpenCode Go transport (opencode-client.ts); the provider config
+ * from models.ts carries the model id, timeout, max_tokens and
+ * reasoning_effort.
  *
  * Mirrors `google-ads-subagent-vercel/app/api/chat-stream/route.ts` pattern:
  * the API route accepts `{ model, messages, ... }`, looks up the provider
  * config from MODELS, and forwards to the matching client.
  */
 
-import { nvidiaChatCompletion, type NvidiaChatMessage, type NvidiaCallOptions } from './nvidia-client';
 import {
   opencodeChatCompletion,
   type OpencodeChatMessage,
@@ -23,9 +26,10 @@ export interface UnifiedCallOptions {
   temperature?: number;
   maxTokens?: number;
   /**
-   * Stable per-conversation session ID. Forwarded to the OpenCode provider
+   * Stable per-conversation session ID. Forwarded to the OpenCode transport
    * (sent in `x-opencode-session`) so retries within the same pipeline run
-   * benefit from prompt-cache affinity. Ignored by the NVIDIA provider.
+   * benefit from prompt-cache affinity. Both providers run on the OpenCode
+   * gateway, so both benefit.
    */
   sessionId?: string;
   onLog?: (line: string) => void;
@@ -50,40 +54,23 @@ export async function unifiedChatCompletion(
 ): Promise<UnifiedCallResult> {
   const config = getModelConfig(opts.modelId);
 
-  if (opts.modelId === 'nvidia-nemotron-ultra') {
-    const nvidiaOpts: NvidiaCallOptions = {
-      model: config.model,
-      messages: opts.messages as NvidiaChatMessage[],
-      apiKey: opts.apiKey,
-      temperature: opts.temperature,
-      maxTokens: opts.maxTokens ?? config.defaultMaxTokens,
-      timeoutMs: config.timeoutMs,
-      reasoningEffort: config.reasoningEffort,
-      onLog: opts.onLog,
-      onChunk: opts.onChunk,
-    };
-    const r = await nvidiaChatCompletion(nvidiaOpts);
-    return { ...r, provider: opts.modelId };
-  }
-
-  if (opts.modelId === 'opencode-glm-5.3') {
-    const opencodeOpts: OpencodeCallOptions = {
-      model: config.model,
-      messages: opts.messages as OpencodeChatMessage[],
-      apiKey: opts.apiKey,
-      temperature: opts.temperature,
-      maxTokens: opts.maxTokens,
-      timeoutMs: config.timeoutMs,
-      reasoningEffort: config.reasoningEffort,
-      sessionId: opts.sessionId,
-      onLog: opts.onLog,
-      onChunk: opts.onChunk,
-    };
-    const r = await opencodeChatCompletion(opencodeOpts);
-    return { ...r, provider: opts.modelId };
-  }
-
-  throw new Error(`Unknown modelId: ${opts.modelId}`);
+  // Both model slots (hy4 / opencode-glm-5.3) run through the same OpenCode
+  // Go transport — the provider config carries the model id, timeout,
+  // max_tokens and reasoning effort.
+  const opencodeOpts: OpencodeCallOptions = {
+    model: config.model,
+    messages: opts.messages as OpencodeChatMessage[],
+    apiKey: opts.apiKey,
+    temperature: opts.temperature,
+    maxTokens: opts.maxTokens ?? config.defaultMaxTokens,
+    timeoutMs: config.timeoutMs,
+    reasoningEffort: config.reasoningEffort,
+    sessionId: opts.sessionId,
+    onLog: opts.onLog,
+    onChunk: opts.onChunk,
+  };
+  const r = await opencodeChatCompletion(opencodeOpts);
+  return { ...r, provider: opts.modelId };
 }
 
 export async function callUnifiedLLM(

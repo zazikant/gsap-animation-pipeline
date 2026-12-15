@@ -1,16 +1,18 @@
 /**
- * OpenCode Zen (GLM 5.3) API client — OpenAI Chat Completions interface.
+ * OpenCode Zen Go gateway client — OpenAI Chat Completions interface.
  *
- * Lifted from `ax-opencode-translator/src/lib/llm-client.ts` (post-fix) and
- * shaped to match the streaming-control pattern from
- * `ax-translator/src/lib/nvidia-client.ts`.
+ * Serves BOTH model slots in models.ts: Tencent Hy4 (flagship, the default)
+ * and GLM 5.3. Shaped to match the streaming-control pattern from
+ * `ax-translator/src/lib/hy4-client.ts`.
  *
  * Base URL: https://opencode.ai/zen/go
- * Model:    glm-5.3 (GLM 5.3 thinking-only)
+ * Models:   hy4 (Tencent Hunyuan Hy4 flagship) / glm-5.3 (GLM 5.3)
  *
- * GLM 5.3 rejects `reasoning_effort: "none"` with HTTP 400 (error 1210).
- * We use `reasoning_effort: "low"` to keep reasoning overhead minimal while
- * still returning the final answer in `content`.
+ * Reasoning effort is per-model (carried by the provider config):
+ *   - hy4 accepts only 'none' | 'high' — we send 'none' to keep calls fast
+ *     and cheap (no chain-of-thought tokens billed).
+ *   - GLM 5.3 rejects `reasoning_effort: "none"` with HTTP 400 (error
+ *     1210), so it keeps `reasoning_effort: "low"`.
  *
  * ─── Session header (OpenCode Go requirement) ───────────────────────────────
  * Per the OpenCode Go docs (https://opencode.ai/docs/go/), clients MUST:
@@ -63,7 +65,7 @@ export interface OpencodeCallOptions {
   apiKey: string;
   timeoutMs?: number;
   maxRetries?: number;
-  reasoningEffort?: 'low' | 'medium' | 'high';
+  reasoningEffort?: 'none' | 'low' | 'medium' | 'high';
   /**
    * Stable per-conversation session ID sent in the `x-opencode-session`
    * header. Required by the OpenCode Go gateway. The pipeline should pass

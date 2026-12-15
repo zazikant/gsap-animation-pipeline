@@ -89,10 +89,10 @@ The recovered project went through several rounds of refinement:
 - Linear pipeline with cosmetic `lg1-lg5` stage labels
 - **No actual LangGraph** — just a sequential for-loop
 
-### Iteration 2 — NVIDIA rate-limit pattern (from `ax-translator`)
+### Iteration 2 — Streaming LLM client + rate-limit pattern (from `ax-translator`)
 - Adaptive cooldown (10/30/60s based on prior stage outcome)
 - SSE streaming for live progress
-- Multi-provider support (NVIDIA + OpenCode GLM 5.3)
+- Multi-provider support (Tencent Hy4 + OpenCode GLM 5.3)
 - Bearer-header auth pattern (from `google-ads-subagent-vercel`)
 
 ### Iteration 3 — Real LangGraph `StateGraph`

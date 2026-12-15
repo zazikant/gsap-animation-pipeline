@@ -8,7 +8,7 @@
  *
  *   entryNode
  *     ↓
- *   generateNode          ← single LLM call (Nemotron 550B / OpenCode GLM 5.3), temp 0.3
+ *   generateNode          ← single LLM call (Tencent Hy4 / OpenCode GLM 5.3), temp 0.3
  *     ↓
  *   parseGsapNode         ← strip fences, normalize IIFE; extract tree JSON
  *     ↓                    (parseLLMJson + truncation recovery from the Bible)
@@ -18,7 +18,7 @@
  *
  * Each node emits SSE events (stage-start / log / stage-end) so the UI shows
  * live progress. Between LLM nodes we insert the adaptive cooldown from
- * lib/rate-limit.ts so NVIDIA's 429 window has time to recover.
+ * lib/rate-limit.ts so the gateway's 429 window has time to recover.
  */
 
 import { StateGraph, END, Annotation } from '@langchain/langgraph';
@@ -96,7 +96,8 @@ export interface PipelineState {
   /**
    * Stable per-run OpenCode session ID. Minted once when the run starts and
    * reused for every LLM call so retries hit the same gateway prompt-cache
-   * slot. Only meaningful for the OpenCode provider; NVIDIA ignores it.
+   * slot. Both providers run on the OpenCode gateway, so it applies to
+   * every call.
    */
   sessionId: string;
   /** Conversation history for the LangGraph "thinking" trace */
@@ -694,8 +695,9 @@ export async function runGenerationPipelineStream(opts: RunOptions): Promise<Gen
     refineContext: '',
     attempts: 0,
     maxAttempts,
-    // Stable per-run session ID. OpenCode uses it for prompt-cache routing;
-    // NVIDIA ignores it. Lives only for the duration of this run — a fresh
+    // Stable per-run session ID. The OpenCode gateway uses it for
+    // prompt-cache routing (both providers run on it). Lives only for the
+    // duration of this run — a fresh
     // UUID is minted for each /api/generate request.
     sessionId: newOpencodeSessionId(),
     messages: [],
@@ -724,7 +726,7 @@ export async function runGenerationPipelineStream(opts: RunOptions): Promise<Gen
       // UI transitions to the preview pane showing the empty code as if
       // it were a real (low-quality) generation, and the user can't tell
       // that the underlying cause was a 50s LLM timeout on Vercel Hobby.
-      // The error message is actionable (see nvidia-client.ts): it tells
+      // The error message is actionable (see opencode-client.ts): it tells
       // the user to try a simpler intent, switch to GLM 5.3, or run
       // locally.
       opts.emit({ type: 'error', ts: Date.now(), message: final.error });

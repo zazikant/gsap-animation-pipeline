@@ -40,7 +40,7 @@ export function ConfigBar({
           className="flex items-center gap-1.5 text-xs font-medium text-zinc-700"
         >
           <Key className="h-3.5 w-3.5" />
-          {config.id === 'nvidia-nemotron-ultra' ? 'NVIDIA API Key' : 'OpenCode API Key'}
+          {config.id === 'hy4' ? 'OpenCode API Key (Hy4)' : 'OpenCode API Key (GLM 5.3)'}
           {keyCommitted && (
             <span className="ml-1 inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700">
               <Check className="h-3 w-3" /> saved
@@ -95,33 +95,16 @@ export function ConfigBar({
           )}
         </div>
         <p className="mt-1.5 text-[11px] text-zinc-500">
-          {config.id === 'nvidia-nemotron-ultra' ? (
-            <>
-              Get a key at{' '}
-              <a
-                href="https://build.nvidia.com/"
-                className="text-zinc-900 underline-offset-2 hover:underline"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                build.nvidia.com
-              </a>{' '}
-              (free tier works; rate-limited).
-            </>
-          ) : (
-            <>
-              Get a key at{' '}
-              <a
-                href="https://opencode.ai/auth"
-                className="text-zinc-900 underline-offset-2 hover:underline"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                opencode.ai/auth
-              </a>{' '}
-              (Zen gateway).
-            </>
-          )}
+          Get a key at{' '}
+          <a
+            href="https://opencode.ai/auth"
+            className="text-zinc-900 underline-offset-2 hover:underline"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            opencode.ai/auth
+          </a>{' '}
+          (Zen gateway — both models run on it).
         </p>
       </div>
 

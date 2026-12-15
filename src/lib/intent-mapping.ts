@@ -29,9 +29,9 @@ import type { WidgetProfile } from './widget-profiles';
 // max_tokens keeps the reasoning model from burning the budget on long
 // reasoning_content before the JSON starts — keeps the map stage fast so
 // the generate stage still fits the route budget. 2048 (up from 1024):
-// Nemotron-3 Ultra (ported from tradingview-notes-app-nvidia) can spend its
+// reasoning models can spend their
 // ENTIRE budget on reasoning_content when max_tokens is too small and return
-// empty content — its documented failure mode. 2048 leaves a reasoning
+// empty content — a documented failure mode. 2048 leaves a reasoning
 // buffer above the ~600-token JSON while still bounding the map stage.
 
 export const MAPPING_MAX_TOKENS = 2048;

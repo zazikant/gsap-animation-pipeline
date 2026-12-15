@@ -2,7 +2,8 @@ import { NextRequest } from 'next/server';
 import { runGenerationPipelineStream, type PipelineEvent } from '@/lib/generate-pipeline';
 import { MODELS, type ModelId } from '@/lib/models';
 
-// Edge runtime — CRITICAL for NVIDIA NIM calls (Nemotron Ultra) on Vercel.
+// Edge runtime — the pattern this repo was built on (kept from the NVIDIA
+// NIM era, where Node serverless silently hung on those calls).
 //
 // This pattern is lifted from ax-translator/src/app/api/translate/route.ts,
 // which documents the discovery:
@@ -10,17 +11,15 @@ import { MODELS, type ModelId } from '@/lib/models';
 //   "Vercel's Node serverless path hangs on openai/gpt-oss-120b
 //    (confirmed via /api/debug). Edge uses a different egress that works."
 //
-// The same hang affects every NVIDIA NIM model we've hosted — on Node
-// serverless, NVIDIA API calls silently exceed the 50s per-call timeout,
-// even when the same call completes in ~30s locally or via curl from the
-// same machine. Edge runtime uses a different network egress that doesn't
-// have this issue.
+// The OpenCode Go gateway does not exhibit the Node-serverless hang, but
+// Edge + streaming SSE keeps response streaming clean on Vercel, so we
+// stay on Edge.
 //
 // Edge runtime maxDuration caps:
 //   - Hobby: 30s
 //   - Pro: 300s
-// We set maxDuration=120 so the client's retry attempt (nvidia-client
-// DEFAULT_MAX_RETRIES=2: up to 2 × 50s + backoff) fits within the function
+// We set maxDuration=120 so the client's retry attempt (opencode-client
+// DEFAULT_MAX_RETRIES=1: up to 2 × 50s + backoff) fits within the function
 // budget. Vercel clamps maxDuration to the plan maximum, so on Hobby this
 // behaves exactly as before — on Pro/local-dev the retry gets real room.
 export const runtime = 'edge';
@@ -61,26 +60,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Default to NVIDIA — matches the original gsap-animation-pipeline.
+  // Default to Tencent Hy4 — the flagship default in models.ts.
   const resolvedModelId: ModelId =
-    modelId && modelId in MODELS ? modelId : 'nvidia-nemotron-ultra';
+    modelId && modelId in MODELS ? modelId : 'hy4';
 
-  // Pick the server-side env var based on the resolved provider. NVIDIA
-  // uses NVIDIA_API_KEY; OpenCode uses OPENCODE_API_KEY. If neither is
-  // set, we fall back to the client-provided Bearer key (UI ConfigBar).
-  const serverKey =
-    resolvedModelId === 'opencode-glm-5.3'
-      ? process.env.OPENCODE_API_KEY
-      : process.env.NVIDIA_API_KEY;
+  // Both providers run through the OpenCode Go gateway, so a single
+  // server-side env var covers both. If it is not set, we fall back to the
+  // client-provided Bearer key (UI ConfigBar).
+  const serverKey = process.env.OPENCODE_API_KEY;
   const apiKey = serverKey || bearerKey;
   if (!apiKey) {
-    const envVarName =
-      resolvedModelId === 'opencode-glm-5.3'
-        ? 'OPENCODE_API_KEY'
-        : 'NVIDIA_API_KEY';
     return new Response(
       JSON.stringify({
-        error: `Missing API key. Either set ${envVarName} in your Vercel env vars, or paste a key in the UI ConfigBar.`,
+        error: 'Missing API key. Either set OPENCODE_API_KEY in your Vercel env vars, or paste a key in the UI ConfigBar.',
       }),
       { status: 401, headers: { 'Content-Type': 'application/json' } },
     );

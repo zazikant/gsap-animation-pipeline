@@ -5,7 +5,7 @@
  *   - src/lib/pipeline-graph.ts   ← LangGraph StateGraph runner
  *   - src/lib/gsap-utils.ts        ← parser + validator
  *   - src/lib/widget-profiles.ts  ← per-widget Elementor selector profiles
- *   - src/lib/llm-client.ts       ← unified NVIDIA + OpenCode dispatcher
+ *   - src/lib/llm-client.ts       ← unified Hy4 + GLM dispatcher (OpenCode Go)
  *   - src/lib/dspy-signature.ts   ← AX-style declarative signature for the
  *                                    structured { gsapCode, containerTree } output
  *

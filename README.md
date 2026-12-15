@@ -5,7 +5,7 @@
 > Pipeline: Intent → Generate → Preview → Deploy, wired through a real `@langchain/langgraph` `StateGraph` with conditional retry edges and per-widget Elementor selector profiles.
 
 ![Pipeline Active](https://img.shields.io/badge/pipeline-active-emerald)
-![Model: GLM 5.3 + Nemotron 550B](https://img.shields.io/badge/model-GLM_5.3_+_Nemotron_550B-blue)
+![Model: Tencent Hy4 + GLM 5.3](https://img.shields.io/badge/model-Tencent_Hy4_+_GLM_5.3-blue)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
 ![LangGraph](https://img.shields.io/badge/LangGraph-1.4-purple)
 
@@ -34,7 +34,7 @@ Ported patterns (src/lib/ax-quality.ts):
 - **parseLLMJson + recoverTruncatedJSON** — robust JSON parsing chain for the validate response and the tree JSON extraction
 - **Stage-specific temperatures** — generate=0.3, validate=0.1, refine=0.2
 - **Validation threshold 0.75** — LLM rubric score capped by static-assertion score; qualityScore = score × 100 at the GenerateResponse boundary
-- **Adaptive loop budget** — NVIDIA on Vercel Hobby degrades to 1 attempt (validate-only); GLM 5.3 / local / Pro gets the full 3-iteration AX loop
+- **Adaptive loop budget** — Hy4 on Vercel Hobby degrades to 1 attempt (validate-only); GLM 5.3 / local / Pro gets the full 3-iteration AX loop
 - Echo detection (isEcho) intentionally not ported — code generation cannot echo its natural-language intent; degenerate outputs are caught by the static `gsap.` check
 
 The validate/retry nodes in the LangGraph StateGraph are now REGISTERED and REACHED (previously zero-shot: entry → generate → parse → output).
@@ -42,9 +42,9 @@ The validate/retry nodes in the LangGraph StateGraph are now REGISTERED and REAC
 ## What it does
 
 1. **Intent** — User describes the animation (e.g. "Animated testimonial carousel with fade-in quotes and slide-in author names")
-2. **Generate** — LLM (NVIDIA Nemotron Ultra 550B *or* OpenCode Zen GLM 5.3) writes GSAP code targeting the right Elementor widget profile (testimonial, hero, cards, pricing, gallery, counter)
+2. **Generate** — LLM (Tencent Hy4 *or* OpenCode Zen GLM 5.3) writes GSAP code targeting the right Elementor widget profile (testimonial, hero, cards, pricing, gallery, counter)
 3. **Parse + Validate** — `parseGsapNode` strips fences + normalizes IIFEs; `validateNode` runs structural checks (selectors present, primitives used, onerror handler, no multi-CDN load, matchMedia reverted)
-4. **Retry** — If validation fails, `retryGuardNode` builds a corrective prompt with the previous code + the failure issues, applies the NVIDIA adaptive cooldown, and routes back to `generateNode`
+4. **Retry** — If validation fails, `retryGuardNode` builds a corrective prompt with the previous code + the failure issues, applies the Hy4 adaptive cooldown, and routes back to `generateNode`
 5. **Output** — Final code + container structure + CSS selectors + scalability strategy, packaged into a `GenerateResponse`
 
 ## Tech stack
@@ -53,11 +53,11 @@ The validate/retry nodes in the LangGraph StateGraph are now REGISTERED and REAC
 - **@langchain/langgraph 1.4** — real `StateGraph` with `Annotation.Root`, conditional edges, retry-with-feedback
 - **GSAP 3.13** — target animation library
 - **shadcn/ui / Radix UI** primitives
-- **Two providers:**
-  - **NVIDIA NIM** `nvidia/nemotron-3-ultra-550b-a55b` — Nemotron-3 Ultra (550B params, 55B active via MoE), ported from `tradingview-notes-app-nvidia`; reasoning model, `reasoning_effort: "low"` always sent, max_tokens 8192; full adaptive cooldown
-  - **OpenCode Zen** `glm-5.3` — fast (1.5s TTFB), thinking-only model; uses `reasoning_effort: "low"`; no cooldown
+- **Two providers (both on the OpenCode Zen Go gateway):**
+  - **Tencent Hy4** `hy4` — the flagship default (1M-token context, 64K output per call); `reasoning_effort: "none"` always sent (the gateway spec allows only `"none" | "high"` for hy4, and `"none"` keeps TTFB low); max_tokens 8192; full adaptive cooldown
+  - **OpenCode Zen** `glm-5.3` — fast (1.5s TTFB), thinking-only model; uses `reasoning_effort: "low"` (rejects `"none"` with HTTP 400); no cooldown
 
-## Adaptive Cooldown (NVIDIA rate-limit handling)
+## Adaptive Cooldown (Hy4 rate-limit handling)
 
 Pattern lifted from `ax-translator/src/app/page.tsx:727-786`:
 
@@ -82,7 +82,7 @@ Pattern lifted from [`rag-document-assistant-opencode/src/lib/opencode.ts`](http
 
 - A fresh UUID is minted at the start of every `/api/generate` invocation (`runGenerationPipelineStream` in `src/lib/pipeline-graph.ts`).
 - The same UUID is sent on every `generateNode` LLM call inside that run — including retries — so the `generate → validate → retry → generate` loop hits the same gateway cache slot.
-- NVIDIA requests ignore the session ID entirely.
+- Both providers run on the OpenCode gateway, so every call uses the session ID.
 
 You can see the session ID in the live log (e.g. `[opencode] start … session=550e8400-e29b-41d4-a716-446655440000`).
 
@@ -93,7 +93,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Paste your API key in the top bar (NVIDIA `nvapi-…` or OpenCode `sk-…`), pick the model from the dropdown, click a preset or describe your animation, hit **Generate**.
+Open http://localhost:3000. Paste your OpenCode API key in the top bar (`oc_sk-…`), pick the model from the dropdown, click a preset or describe your animation, hit **Generate**.
 
 ### Environment variables
 
@@ -101,8 +101,7 @@ Optional — you can paste the key directly in the UI:
 
 | Variable | Purpose |
 |---|---|
-| `NVIDIA_API_KEY` | Server-side fallback for the NVIDIA provider |
-| (none) | OpenCode Zen key is always client-side |
+| `OPENCODE_API_KEY` | Server-side fallback for both providers (Hy4 + GLM 5.3) |
 
 ## API
 
@@ -121,7 +120,7 @@ Request to `/api/generate`:
 ```
 
 Headers:
-- `Authorization: Bearer <apiKey>` (NVIDIA or OpenCode)
+- `Authorization: Bearer <apiKey>` (OpenCode Go gateway)
 - `Content-Type: application/json`
 
 ## Project structure
@@ -149,10 +148,9 @@ src/
     ├── pipeline-graph.ts         ← LangGraph StateGraph (THE CORE)
     ├── gsap-utils.ts             ← Parser + structural validator
     ├── widget-profiles.ts        ← Per-widget Elementor selector profiles
-    ├── models.ts                 ← Provider config (NVIDIA + OpenCode)
+    ├── models.ts                 ← Provider config (Tencent Hy4 + GLM 5.3)
     ├── llm-client.ts             ← Unified dispatcher
-    ├── nvidia-client.ts          ← Streaming SSE client (120s timeout, 1 retry)
-    ├── opencode-client.ts        ← Streaming SSE client (50s timeout, GLM 5.3)
+    ├── opencode-client.ts        ← Streaming SSE client for the OpenCode Go gateway (50s timeout, 1 retry)
     ├── rate-limit.ts             ← Adaptive cooldown logic
     ├── config.ts                 ← localStorage config (modelId + apiKey)
     ├── generate-pipeline.ts      ← Public types + re-exports
@@ -165,7 +163,7 @@ This project was **recovered** from a now-deleted GitHub repo by downloading all
 - UI text strings (Intent / Generate / Preview / Deploy, presets, process-flow labels)
 - API routes (`/api/generate`, `/api/guide`)
 - Tech identifiers (GSAP, Next.js App Router, Radix UI primitives)
-- Model + provider config (GLM 5.3, Nvidia 20B, LangGraph)
+- Model + provider config (Tencent Hy4, GLM 5.3, LangGraph)
 
 The recovered logic was then rewritten as a real `@langchain/langgraph` `StateGraph` — not a cosmetic loop with `lg1-lg5` labels.
 
